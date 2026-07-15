@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Kavishe Teachers App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;700;900&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+<!-- ============ FIREBASE (Firestore + Authentication — hakuna Firebase Storage) ============ -->
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+
+<style>
+:root{
+  --chalk-dark:#17301F; --chalk-mid:#20402B; --chalk-green:#2C4A3B; --sage:#7FA98F;
+  --paper:#F6F2E7; --paper-2:#EFE9D8; --ink:#26241C; --ruler-red:#B33A3A; --gold:#D9A441; --white:#FFFFFF;
+  --shadow: 0 8px 24px rgba(20,30,20,.18); --radius: 10px;
+  --font-display:'Bitter', serif; --font-body:'Work Sans', sans-serif; --font-mono:'IBM Plex Mono', monospace;
+}
+[data-theme="dark"]{ --paper:#141C16; --paper-2:#1B2A20; --ink:#EDE7D6; --chalk-dark:#0E1911; --chalk-mid:#16281C; --white:#1F2E22; }
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;}
+body{font-family:var(--font-body);background:var(--paper);color:var(--ink);transition:background .3s ease, color .3s ease;}
+button{font-family:inherit;cursor:pointer;}
+button:disabled{opacity:.55;cursor:not-allowed;}
+input,select,textarea{font-family:inherit;}
+a{color:inherit;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--sage);border-radius:8px;}
+.chalk-texture{background-image:radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px),radial-gradient(rgba(255,255,255,.02) 1px, transparent 1px);background-size:18px 18px,9px 9px;background-position:0 0,4px 6px;}
+
+#setupBanner{background:var(--ruler-red);color:#fff;padding:10px 16px;font-size:.8rem;text-align:center;display:none;position:sticky;top:0;z-index:300;}
+#setupBanner b{text-decoration:underline;}
+
+#authScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--chalk-dark),var(--chalk-mid) 60%, var(--chalk-green));padding:20px;}
+.auth-wrap{display:flex;max-width:920px;width:100%;background:var(--paper);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);}
+.auth-side{flex:1;background:radial-gradient(circle at 30% 20%, var(--chalk-green), var(--chalk-dark) 70%);color:#f3efe0;padding:36px 30px;position:relative;min-width:240px;}
+.auth-side h1{font-family:var(--font-display);font-size:1.9rem;margin:0 0 6px;letter-spacing:.5px;}
+.auth-side .tagline{font-family:var(--font-mono);font-size:.68rem;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:24px;display:block;}
+.auth-side p{line-height:1.6;color:#d9d3bf;font-size:.88rem;}
+.chalk-line{position:relative;margin-top:26px;border-top:2px dashed rgba(255,255,255,.2);padding-top:12px;font-family:var(--font-mono);font-size:.65rem;color:#a9c2af;}
+.credit-line{margin-top:14px;font-family:var(--font-mono);font-size:.6rem;color:#8fae95;letter-spacing:.5px;}
+.auth-form{flex:1.15;padding:36px 32px;min-width:260px;position:relative;border-left:3px solid var(--ruler-red);}
+.tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
+.tab-btn{flex:1;min-width:90px;padding:9px;border:none;border-radius:8px;background:var(--paper-2);font-weight:600;font-size:.8rem;color:var(--ink);opacity:.6;}
+.tab-btn.active{opacity:1;background:var(--chalk-green);color:#fff;}
+.field{margin-bottom:13px;}
+.field label{display:block;font-size:.72rem;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:var(--chalk-mid);}
+[data-theme="dark"] .field label{color:var(--sage);}
+.field input,.field select,.field textarea{width:100%;padding:10px 12px;border:1px solid #cfc7ab;border-radius:8px;background:var(--white);color:var(--ink);font-size:.92rem;}
+[data-theme="dark"] .field input,[data-theme="dark"] .field select,[data-theme="dark"] .field textarea{border-color:#33452f;}
+.field textarea{resize:vertical;min-height:65px;}
+.field.pw-wrap{position:relative;}
+.field.pw-wrap .pw-toggle{position:absolute;right:8px;top:31px;background:none;border:none;font-size:.9rem;padding:4px 6px;opacity:.65;}
+.field-error{color:var(--ruler-red);font-size:.72rem;margin-top:4px;display:none;}
+.field-error.show{display:block;}
+.strength-bar{height:5px;border-radius:4px;background:var(--paper-2);margin-top:6px;overflow:hidden;}
+.strength-bar > div{height:100%;width:0%;background:var(--ruler-red);transition:width .2s ease, background .2s ease;}
+.btn{padding:11px 18px;border:none;border-radius:8px;background:var(--chalk-green);color:#fff;font-weight:600;font-size:.88rem;transition:transform .15s ease, box-shadow .15s ease;}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(0,0,0,.18);}
+.btn.block{width:100%;}
+.btn.gold{background:var(--gold);color:#3a2c0a;}
+.btn.red{background:var(--ruler-red);}
+.btn.outline{background:transparent;border:1px solid var(--chalk-green);color:var(--chalk-green);}
+[data-theme="dark"] .btn.outline{color:var(--sage);border-color:var(--sage);}
+.btn.small{padding:6px 10px;font-size:.76rem;border-radius:6px;}
+.hint{font-size:.73rem;color:#8a8265;margin-top:5px;}
+.reg-mode-switch{display:flex;gap:8px;margin-bottom:16px;}
+.reg-mode-switch label{flex:1;text-align:center;padding:9px;border:1px solid #cfc7ab;border-radius:8px;font-size:.76rem;cursor:pointer;font-weight:600;}
+.reg-mode-switch input{display:none;}
+.reg-mode-switch label:has(input:checked){background:var(--chalk-green);color:#fff;border-color:var(--chalk-green);}
+.pin-reveal{background:linear-gradient(90deg,var(--gold),#f0cf85);color:#3a2c0a;border-radius:10px;padding:16px;text-align:center;margin-top:14px;font-family:var(--font-mono);}
+.pin-reveal .num{font-size:1.7rem;font-weight:700;letter-spacing:4px;}
+#versionTag{position:fixed;bottom:6px;right:10px;font-family:var(--font-mono);font-size:.6rem;opacity:.35;color:#fff;user-select:none;}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:6px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+#appShell{display:none;min-height:100vh;}
+.app-grid{display:flex;min-height:100vh;position:relative;}
+.sidebar{width:250px;flex-shrink:0;background:linear-gradient(180deg,var(--chalk-dark),var(--chalk-mid));color:#f0ead6;display:flex;flex-direction:column;padding:0 0 12px;transition:transform .25s ease;z-index:60;}
+.sidebar .brand{padding:20px 18px 14px;border-bottom:1px solid rgba(255,255,255,.08);}
+.sidebar .brand b{font-family:var(--font-display);font-size:1.15rem;letter-spacing:.3px;display:block;line-height:1.25;}
+.sidebar .brand .sch{display:block;font-family:var(--font-mono);font-size:.6rem;color:var(--gold);margin-top:4px;letter-spacing:1px;text-transform:uppercase;}
+.stamp{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--gold);color:var(--gold);border-radius:50%;padding:8px 10px;font-family:var(--font-mono);font-size:.56rem;letter-spacing:.5px;text-transform:uppercase;transform:rotate(-8deg);font-weight:700;}
+.nav{flex:1;overflow-y:auto;padding:10px 8px;}
+.nav .section-label{font-family:var(--font-mono);font-size:.6rem;letter-spacing:1.5px;text-transform:uppercase;color:#8fae95;padding:13px 10px 5px;}
+.nav button{width:100%;text-align:left;background:none;border:none;color:#e7e2cd;padding:10px 12px;border-radius:8px;font-size:.84rem;display:flex;align-items:center;gap:10px;margin-bottom:2px;}
+.nav button:hover{background:rgba(255,255,255,.06);}
+.nav button.active{background:var(--gold);color:#3a2c0a;font-weight:700;}
+.nav .icon{width:18px;text-align:center;}
+.sidebar-foot{padding:12px 16px;border-top:1px solid rgba(255,255,255,.08);font-family:var(--font-mono);font-size:.6rem;color:#9db89f;line-height:1.5;}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--paper);}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--paper-2);border-bottom:1px solid rgba(0,0,0,.06);position:sticky;top:0;z-index:20;gap:10px;}
+.topbar h2{font-family:var(--font-display);font-size:1.1rem;margin:0;}
+.topbar-left{display:flex;align-items:center;gap:10px;min-width:0;}
+.topbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.hamburger{display:none;background:var(--chalk-green);color:#fff;border:none;width:36px;height:36px;border-radius:8px;font-size:1.1rem;flex-shrink:0;}
+.icon-btn{background:var(--white);border:1px solid rgba(0,0,0,.08);width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.95rem;position:relative;flex-shrink:0;}
+.badge-dot{position:absolute;top:-3px;right:-3px;background:var(--ruler-red);color:#fff;font-size:.58rem;border-radius:50%;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);}
+#netStatus{font-family:var(--font-mono);font-size:.62rem;padding:5px 9px;border-radius:20px;font-weight:600;white-space:nowrap;}
+#netStatus.online{background:#e0efe4;color:#2c6b3f;}
+#netStatus.offline{background:#f6e4e4;color:var(--ruler-red);}
+[data-theme="dark"] #netStatus.online{background:#1c3324;color:#8fdba4;}
+[data-theme="dark"] #netStatus.offline{background:#3a2020;color:#e39494;}
+
+.view{padding:20px 20px 60px;display:none;}
+.view.active{display:block;animation:fadein .25s ease;}
+@keyframes fadein{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+.card{background:var(--white);border-radius:var(--radius);padding:16px 18px;box-shadow:0 2px 10px rgba(0,0,0,.05);border-left:4px solid var(--ruler-red);margin-bottom:16px;}
+.grid{display:grid;gap:14px;}
+.grid.cols-3{grid-template-columns:repeat(3,1fr);}
+.grid.cols-2{grid-template-columns:repeat(2,1fr);}
+.stat{background:var(--white);border-radius:var(--radius);padding:14px 16px;box-shadow:0 2px 10px rgba(0,0,0,.05);}
+.stat .num{font-family:var(--font-display);font-size:1.6rem;font-weight:700;color:var(--chalk-green);}
+[data-theme="dark"] .stat .num{color:var(--sage);}
+.stat .lbl{font-family:var(--font-mono);font-size:.62rem;text-transform:uppercase;letter-spacing:1px;color:#8a8265;}
+
+table{width:100%;border-collapse:collapse;font-size:.82rem;}
+th,td{padding:8px 9px;text-align:left;border-bottom:1px solid rgba(0,0,0,.07);}
+th{font-family:var(--font-mono);font-size:.62rem;text-transform:uppercase;letter-spacing:.5px;color:#8a8265;}
+.table-wrap{overflow-x:auto;}
+.pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.7rem;font-weight:600;background:var(--paper-2);white-space:nowrap;}
+.pill.role-Head_Teacher{background:#f0d9a0;color:#5c4300;}
+.pill.role-Deputy_Head_Teacher{background:#d8e5da;color:#204a2c;}
+.pill.role-Academic_Master{background:#dcd0f0;color:#3a2569;}
+.pill.role-Teacher{background:#dfeee2;color:#1f5c34;}
+.pill.pin-pill{background:var(--paper);border:1px dashed var(--gold);font-family:var(--font-mono);}
+
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+.form-card{background:var(--paper-2);border-radius:var(--radius);padding:14px;margin-bottom:16px;}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;}
+.empty-state{text-align:center;padding:34px 10px;color:#8a8265;font-family:var(--font-mono);font-size:.8rem;}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(15,25,15,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:16px;}
+.modal-overlay.active{display:flex;}
+.modal-box{background:var(--paper);border-radius:14px;padding:24px;max-width:400px;width:100%;box-shadow:var(--shadow);border-top:5px solid var(--gold);max-height:90vh;overflow-y:auto;}
+.modal-box h3{font-family:var(--font-display);margin-top:0;}
+
+.toast-container{position:fixed;bottom:16px;right:16px;left:16px;z-index:200;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none;}
+.toast{background:var(--chalk-dark);color:#fff;padding:12px 16px;border-radius:8px;font-size:.82rem;box-shadow:var(--shadow);border-left:4px solid var(--gold);animation:fadein .2s ease;max-width:320px;pointer-events:auto;}
+.toast.error{border-left-color:var(--ruler-red);}
+
+.chat-box{display:flex;flex-direction:column;height:60vh;background:var(--white);border-radius:var(--radius);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.05);}
+.chat-messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px;}
+.msg{max-width:78%;padding:8px 12px;border-radius:12px;background:var(--paper-2);font-size:.82rem;word-wrap:break-word;}
+.msg.me{align-self:flex-end;background:var(--chalk-green);color:#fff;}
+.msg .who{font-family:var(--font-mono);font-size:.58rem;opacity:.7;display:block;margin-bottom:2px;}
+.msg .del{cursor:pointer;opacity:.6;font-size:.65rem;margin-left:8px;}
+.chat-input{display:flex;gap:8px;padding:10px;border-top:1px solid rgba(0,0,0,.08);}
+.chat-input input{flex:1;}
+
+.birthday-banner{background:linear-gradient(90deg,var(--gold),#f0cf85);color:#3a2c0a;border-radius:var(--radius);padding:13px 16px;margin-bottom:14px;font-weight:600;font-size:.85rem;}
+.substitute-result{background:var(--paper-2);border-radius:8px;padding:12px;margin-top:10px;}
+
+.notif-panel{position:fixed;top:56px;right:12px;width:310px;max-width:92vw;max-height:70vh;overflow-y:auto;background:var(--white);border-radius:12px;box-shadow:var(--shadow);z-index:50;display:none;padding:10px;}
+.notif-panel.active{display:block;}
+.notif-item{padding:9px;border-bottom:1px solid rgba(0,0,0,.06);font-size:.78rem;}
+.notif-item small{display:block;color:#8a8265;font-family:var(--font-mono);font-size:.62rem;margin-top:3px;}
+
+.lock-banner{background:#fbeaea;border:1px solid var(--ruler-red);color:#7a2020;padding:13px;border-radius:10px;font-size:.82rem;margin-bottom:14px;}
+[data-theme="dark"] .lock-banner{background:#3a2020;color:#f0b8b8;}
+
+.print-only{display:none;}
+@media print{body *{visibility:hidden;}#printArea,#printArea *{visibility:visible;}#printArea{position:absolute;top:0;left:0;width:100%;padding:20px;}}
+
+.overlay-mask{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:55;display:none;}
+.overlay-mask.active{display:block;}
+
+@media(max-width:900px){
+  .grid.cols-3,.grid.cols-2{grid-template-columns:1fr;}
+  .hamburger{display:flex;align-items:center;justify-content:center;}
+  .sidebar{position:fixed;top:0;left:0;bottom:0;transform:translateX(-100%);box-shadow:6px 0 24px rgba(0,0,0,.3);}
+  .sidebar.open{transform:translateX(0);}
+  .app-grid{display:block;}
+  .main{width:100%;}
+  .auth-wrap{flex-direction:column;max-width:440px;}
+  .auth-side{padding:26px 22px;}
+  .auth-form{padding:26px 22px;border-left:none;border-top:3px solid var(--ruler-red);}
+  .topbar h2{font-size:1rem;}
+  .view{padding:14px 14px 50px;}
+  .card{padding:14px;}
+  #netStatus{display:none;}
+}
+@media(max-width:480px){
+  .form-grid{grid-template-columns:1fr;}
+  .stamp{font-size:.5rem;padding:6px 8px;}
+  .auth-side h1{font-size:1.5rem;}
+}
+</style>
+</head>
+<body class="chalk-texture">
+
+<div id="setupBanner">⚠️ Bado hujaunganisha Firebase — weka <b>firebaseConfig</b> yako kwenye msimbo (juu ya JS), uwashe Email/Password Authentication, kisha bandika <b>Kanuni za Ulinzi (Security Rules)</b> zilizoambatanishwa kwenye faili ya "kavishe-firestore-rules.txt" ndani ya Firebase Console &gt; Firestore &gt; Rules.</div>
+
+<!-- ============ AUTH SCREEN ============ -->
+<div id="authScreen">
+  <div class="auth-wrap">
+    <div class="auth-side">
+      <span class="tagline">Mfumo wa Walimu</span>
+      <h1>Kavishe Teachers App</h1>
+      <p>Karibu kwenye jukwaa la kidijitali la wafanyakazi wa shule — ratiba, mipango ya somo, matangazo na mawasiliano ya wafanyakazi, kila kitu mahali pamoja.</p>
+      <div class="chalk-line">HII NI KWAAJILI YA WAALIMU TU.</div>
+      <div class="credit-line">@Imetengenezwa na Michael Joseph Kavishe. Haki zote zimehifadhiwa.</div>
+    </div>
+    <div class="auth-form">
+      <div class="tabs">
+        <button class="tab-btn active" id="tabLoginBtn" onclick="switchAuthTab('login')">Ingia</button>
+        <button class="tab-btn" id="tabForgotBtn" onclick="switchAuthTab('forgot')">Umesahau Nywila</button>
+        <button class="tab-btn" id="tabRegisterBtn" onclick="switchAuthTab('register')">Jisajili</button>
+      </div>
+
+      <!-- LOGIN -->
+      <form id="loginForm" onsubmit="return handleLogin(event)">
+        <div class="field"><label>Barua Pepe</label><input type="email" id="loginEmail" required autocomplete="username"></div>
+        <div class="field pw-wrap"><label>Nywila</label><input type="password" id="loginPassword" required autocomplete="current-password"><button type="button" class="pw-toggle" onclick="togglePw('loginPassword',this)">👁️</button></div>
+        <button class="btn block" type="submit" id="loginSubmitBtn">Ingia</button>
+        <p class="hint">Tumia barua pepe na nywila ulizojisajili nazo.</p>
+      </form>
+
+      <!-- FORGOT PASSWORD -->
+      <form id="forgotForm" style="display:none" onsubmit="return handleForgotPassword(event)">
+        <div class="field"><label>Barua Pepe</label><input type="email" id="forgotEmail" required></div>
+        <button class="btn block gold" type="submit" id="forgotSubmitBtn">Tuma Kiungo cha Kubadili Nywila</button>
+        <p class="hint">Firebase itakutumia barua pepe yenye kiungo salama cha kubadili nywila yako.</p>
+      </form>
+
+      <!-- REGISTER -->
+      <form id="registerForm" style="display:none" onsubmit="return handleRegister(event)">
+        <div class="reg-mode-switch">
+          <label><input type="radio" name="regMode" value="new" checked onchange="toggleRegMode()"><span>Fungua Shule Mpya</span></label>
+          <label><input type="radio" name="regMode" value="join" onchange="toggleRegMode()"><span>Jiunge na Shule</span></label>
+        </div>
+
+        <div class="field" id="schoolNameField"><label>Jina la Shule</label><input type="text" id="regSchoolName" placeholder="mfano: Shule ya Msingi Furaha"></div>
+        <div class="field" id="schoolCodeField" style="display:none"><label>Kodi ya Shule (umepewa na Mkuu wa Shule)</label><input type="text" id="regSchoolCode" placeholder="mfano: FUR-4821"></div>
+
+        <div class="form-grid">
+          <div class="field"><label>Jina Kamili</label><input type="text" id="regFullName" required></div>
+          <div class="field"><label>Wadhifa/Cheo chako shuleni</label><input type="text" id="regTitle" placeholder="mfano: Mwalimu wa Hisabati"></div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Barua Pepe</label><input type="email" id="regEmail" required></div>
+          <div class="field"><label>Simu (hiari)</label><input type="text" id="regPhone" placeholder="mfano: 07XXXXXXXX"></div>
+        </div>
+        <div class="form-grid">
+          <div class="field pw-wrap">
+            <label>Nywila (angalau herufi 6)</label>
+            <input type="password" id="regPassword" required minlength="6" oninput="updateStrength()">
+            <button type="button" class="pw-toggle" onclick="togglePw('regPassword',this)">👁️</button>
+            <div class="strength-bar"><div id="strengthFill"></div></div>
+            <div class="hint" id="strengthLabel">Nguvu ya nywila itaonekana hapa.</div>
+          </div>
+          <div class="field"><label>Tarehe ya Kuzaliwa (siku-mwezi)</label><input type="text" id="regDob" placeholder="mfano: 25-06"></div>
+        </div>
+
+        <p class="hint" id="joinPinHint" style="display:none">Ukijiunga na shule iliyopo, mfumo utakutengenezea <b>PIN ya kipekee</b> kiotomatiki — ni kitambulisho chako binafsi (siyo njia ya kuingia). Akaunti yako itasubiri idhini ya Mkuu wa Shule au Naibu wake kabla ya Dashibodi yako kufunguka.</p>
+
+        <button class="btn block gold" type="submit" id="registerSubmitBtn">Jisajili</button>
+      </form>
+    </div>
+  </div>
+  <div id="versionTag">v3.1 · kavishe</div>
+</div>
+
+<!-- PIN REVEAL MODAL (mtumiaji wa kawaida) -->
+<div class="modal-overlay" id="pinRevealModal">
+  <div class="modal-box">
+    <h3>🔑 PIN Yako ya Kipekee</h3>
+    <p style="font-size:.85rem">Hii ni namba yako binafsi ya kitambulisho — itaonekana kwenye Dashibodi yako. Ikiwa siku moja utahitaji msaada wa kutambuliwa (mfano umesahau barua pepe uliyotumia), Mkuu wa Shule/Naibu wanaweza kuiona na kukusaidia.</p>
+    <div class="pin-reveal"><div class="num" id="pinRevealValue">------</div></div>
+    <button class="btn block" style="margin-top:12px" onclick="closeModal('pinRevealModal')">Nimeelewa</button>
+  </div>
+</div>
+
+<!-- SCHOOL ADMIN PIN REVEAL MODAL (Mkuu wa Shule mwanzilishi) -->
+<div class="modal-overlay" id="adminPinRevealModal">
+  <div class="modal-box">
+    <h3>🛡️ PIN Yako ya Uongozi</h3>
+    <p style="font-size:.85rem">Hii ndiyo PIN inayolinda Dashibodi ya Uongozi ya shule yako. Ihifadhi salama — utahitajika kuiweka kila utakapoingia kwenye Dashibodi ya Uongozi. Unaweza kuibadilisha wakati wowote kwenye Dashibodi ya Uongozi.</p>
+    <div class="pin-reveal"><div class="num" id="adminPinRevealValue">------</div></div>
+    <button class="btn block" style="margin-top:12px" onclick="closeModal('adminPinRevealModal')">Nimeelewa, Niendelee</button>
+  </div>
+</div>
+
+<!-- ADMIN PIN GATE MODAL -->
+<div class="modal-overlay" id="pinModal">
+  <div class="modal-box">
+    <h3>🛡️ Uthibitisho wa Uongozi</h3>
+    <p style="font-size:.85rem">Weka PIN ya uongozi ya shule yako kuingia kwenye Dashibodi ya Uongozi. (Ulinzi wa kweli wa data unatekelezwa na Kanuni za Firestore — PIN hii ni hatua ya ziada tu ya uthibitisho ndani ya kivinjari chako.)</p>
+    <div class="field"><label>PIN ya Uongozi</label><input type="password" id="pinInput" inputmode="numeric" maxlength="12" onkeydown="if(event.key==='Enter')verifyAdminPin()"></div>
+    <div style="display:flex;gap:10px;"><button class="btn" onclick="verifyAdminPin()">Thibitisha</button><button class="btn outline" onclick="closeModal('pinModal')">Ghairi</button></div>
+  </div>
+</div>
+
+<!-- CHANGE ADMIN PIN MODAL -->
+<div class="modal-overlay" id="changeAdminPinModal">
+  <div class="modal-box">
+    <h3>🔄 Badilisha PIN ya Uongozi</h3>
+    <p style="font-size:.85rem">Weka PIN mpya ya nambari 4-8 itakayotumika kufungua Dashibodi ya Uongozi ya shule hii.</p>
+    <div class="field"><label>PIN Mpya</label><input type="password" id="newAdminPinInput" inputmode="numeric" maxlength="8"></div>
+    <div style="display:flex;gap:10px;"><button class="btn" onclick="submitChangeAdminPin()">Hifadhi</button><button class="btn outline" onclick="closeModal('changeAdminPinModal')">Ghairi</button></div>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div id="appShell">
+  <div class="overlay-mask" id="overlayMask" onclick="closeSidebar()"></div>
+  <div class="app-grid">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><b id="sbSchoolName">Kavishe</b><span class="sch">Kavishe Teachers App</span></div>
+      <div style="padding:12px 18px;"><div class="stamp" id="roleStamp">MWALIMU</div></div>
+      <nav class="nav" id="navMenu"></nav>
+      <div class="sidebar-foot">Imetengenezwa na Michael Joseph Kavishe.<br>Haki zote zimehifadhiwa.</div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="topbar-left"><button class="hamburger" onclick="openSidebar()">☰</button><h2 id="viewTitle">Dashibodi</h2></div>
+        <div class="topbar-actions">
+          <span id="netStatus" class="online">🟢 Mtandaoni</span>
+          <button class="icon-btn" onclick="toggleNotifPanel()" title="Arifa">🔔<span class="badge-dot" id="notifCount" style="display:none">0</span></button>
+          <button class="icon-btn" onclick="toggleTheme()" title="Mandhari">🌓</button>
+          <button class="icon-btn" onclick="handleLogout()" title="Toka">⏻</button>
+        </div>
+      </div>
+      <div class="notif-panel" id="notifPanel"></div>
+
+      <main id="viewContainer">
+        <section class="view" id="view-dashboard">
+          <div id="myPinHost"></div>
+          <div id="birthdayHost"></div>
+          <div class="grid cols-3" id="statGrid"></div>
+          <div class="grid cols-2" style="margin-top:16px;">
+            <div class="card"><h3 style="margin-top:0">📢 Matangazo ya Karibuni</h3><div id="dashAnnouncements"></div></div>
+            <div class="card"><h3 style="margin-top:0">✅ Majukumu Yangu</h3><div id="dashTasks"></div></div>
+          </div>
+        </section>
+
+        <section class="view" id="view-teachers">
+          <div class="toolbar"><div></div><button class="btn gold small" onclick="exportBackup()">💾 Pakua Nakala ya Data (JSON)</button></div>
+          <div class="card"><div class="table-wrap" id="teachersTable"></div></div>
+        </section>
+
+        <section class="view" id="view-departments"><div id="departmentsHost"></div></section>
+        <section class="view" id="view-timetable"><div id="timetableHost"></div></section>
+
+        <section class="view" id="view-lessonPlans"></section>
+        <section class="view" id="view-schemes"></section>
+        <section class="view" id="view-notes"></section>
+        <section class="view" id="view-resources"></section>
+        <section class="view" id="view-announcements"></section>
+        <section class="view" id="view-documents"></section>
+        <section class="view" id="view-calendarEvents"></section>
+        <section class="view" id="view-meetings"></section>
+        <section class="view" id="view-tasks"></section>
+
+        <section class="view" id="view-chat">
+          <div class="chat-box">
+            <div class="chat-messages" id="chatMessages"></div>
+            <div class="chat-input"><input type="text" id="chatInput" placeholder="Andika ujumbe..." maxlength="1000" onkeydown="if(event.key==='Enter')sendChat()"><button class="btn" onclick="sendChat()">Tuma</button></div>
+          </div>
+        </section>
+
+        <section class="view" id="view-notifications"><div class="card"><div id="notifFullList"></div></div></section>
+        <section class="view" id="view-admin"><div id="adminHost"></div></section>
+        <section class="view" id="view-audit"><div class="card"><div class="table-wrap" id="auditTable"></div></div></section>
+        <section class="view" id="view-substitute"><div id="substituteHost"></div></section>
+      </main>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<div id="printArea" class="print-only"></div>
+
+<script>
+/* =========================================================
+   KAVISHE TEACHERS APP — Firebase Authentication (email/password)
+   + Firestore, ikiwa na ulinzi wa kweli unaotekelezwa na Kanuni za
+   Firestore Security Rules (angalia faili tofauti:
+   "kavishe-firestore-rules.txt") — siyo tu na msimbo huu wa mteja
+   (client-side). Msimbo wa mteja hauwezi KAMWE kuwa ulinzi pekee wa
+   data kwa sababu mtu yeyote anaweza kusoma JavaScript hii kwenye
+   kivinjari chake. Ulinzi halisi wa "shule fulani haioni data ya
+   shule nyingine" na "mwalimu wa kawaida hawezi kuhariri taarifa za
+   uongozi" unatekelezwa na Kanuni za Firestore upande wa seva.
+   ========================================================= */
+
+‎const firebaseConfig = {
+‎  apiKey: "AIzaSyBvJ-GSqtv86Mg40jaj6twBxDNk6ymGHzk",
+‎  authDomain: "kavishe-teachers-app.firebaseapp.com",
+‎  projectId: "kavishe-teachers-app",
+‎  storageBucket: "kavishe-teachers-app.firebasestorage.app",
+‎  messagingSenderId: "926960255947",
+‎  appId: "1:926960255947:web:6bbd70b468b45853c22c4e"
+‎};
+
+let fbApp=null, auth=null, db=null, firebaseReady=false;
+let DB = { schools:[], users:[], departments:[], timetable:[], lessonPlans:[], schemes:[], notes:[],
+  resources:[], announcements:[], chat:[], documents:[], calendarEvents:[], meetings:[], tasks:[],
+  notifications:[], auditLog:[] };
+const COLLECTIONS = Object.keys(DB);
+let liveUnsubs = [];
+let currentUser=null, currentSchool=null, activeView='dashboard';
+
+/* ---------------- Firebase bootstrap ---------------- */
+function isConfigPlaceholder(){ return firebaseConfig.apiKey.indexOf('WEKA_') === 0; }
+async function initFirebase(){
+  if(isConfigPlaceholder()){ document.getElementById('setupBanner').style.display='block'; firebaseReady=false; return; }
+  try{
+    fbApp = firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    try{ await db.enablePersistence({synchronizeTabs:true}); }catch(e){ /* persistence isiyowezekana tab hii, endelea */ }
+    firebaseReady = true;
+    auth.onAuthStateChanged(async (user)=>{
+      if(user){
+        let doc;
+        try{ doc = await db.collection('users').doc(user.uid).get(); }
+        catch(e){ toast('Haiwezekani kupata taarifa zako. Angalia Kanuni za Firestore zimewekwa sahihi.', true); await auth.signOut(); return; }
+        if(doc.exists){
+          const profile = doc.data();
+          if(profile.status==='active'){ bootApp(profile); return; }
+          else { toast(profile.status==='pending' ? 'Akaunti yako bado inasubiri idhini ya Uongozi wa shule.' : 'Akaunti yako imesimamishwa.', true); await auth.signOut(); }
+        } else {
+          toast('Wasifu wako haukupatikana. Wasiliana na Mkuu wa Shule.', true); await auth.signOut();
+        }
+      } else {
+        document.getElementById('appShell').style.display='none';
+        document.getElementById('authScreen').style.display='flex';
+      }
+    });
+  }catch(e){ console.error(e); toast('Hitilafu ya kuunganisha Firebase. Angalia firebaseConfig yako.', true); firebaseReady=false; }
+}
+
+function uid(){ return (crypto.randomUUID ? crypto.randomUUID() : 'id-'+Date.now()+'-'+Math.random().toString(16).slice(2)); }
+function genSchoolCode(name){
+  const base = (name||'SCH').replace(/[^a-zA-Z]/g,'').toUpperCase().slice(0,3) || 'SCH';
+  return base + '-' + Math.floor(1000+Math.random()*9000);
+}
+async function genUniqueSchoolCode(name){
+  for(let i=0;i<12;i++){
+    const candidate = genSchoolCode(name);
+    const snap = await db.collection('schools').where('code','==',candidate).limit(1).get();
+    if(snap.empty) return candidate;
+  }
+  return genSchoolCode(name) + '-' + Date.now().toString().slice(-3);
+}
+async function genUniquePin(){
+  for(let i=0;i<12;i++){
+    const candidate = String(Math.floor(100000 + Math.random()*900000));
+    const snap = await db.collection('users').where('pin','==',candidate).limit(1).get();
+    if(snap.empty) return candidate;
+  }
+  return String(Date.now()).slice(-6);
+}
+function genAdminPin(){ return String(Math.floor(10000 + Math.random()*90000)); }
+function friendlyAuthError(err){
+  const map = {
+    'auth/email-already-in-use':'Barua pepe hii tayari imesajiliwa.',
+    'auth/invalid-email':'Barua pepe si sahihi.',
+    'auth/weak-password':'Nywila ni fupi mno (angalau herufi 6).',
+    'auth/user-not-found':'Hakuna akaunti yenye barua pepe hiyo.',
+    'auth/wrong-password':'Barua pepe au nywila si sahihi.',
+    'auth/invalid-credential':'Barua pepe au nywila si sahihi.',
+    'auth/too-many-requests':'Majaribio mengi yameshindikana. Jaribu tena baadaye.',
+    'auth/network-request-failed':'Tatizo la mtandao. Angalia intaneti yako.'
+  };
+  return map[err.code] || (err.message || 'Hitilafu imetokea.');
+}
+function isValidEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+
+/* ---------------- Firestore generic helpers ---------------- */
+async function fsSet(col, docObj){ await db.collection(col).doc(docObj.id).set(docObj); }
+async function fsUpdate(col, id, patch){ await db.collection(col).doc(id).update(patch); }
+async function fsDelete(col, id){ await db.collection(col).doc(id).delete(); }
+async function fsQueryOne(col, field, value){ const snap = await db.collection(col).where(field,'==',value).limit(1).get(); return snap.empty ? null : snap.docs[0].data(); }
+
+function detachLiveListeners(){ liveUnsubs.forEach(u=>u()); liveUnsubs=[]; }
+function attachSchoolListeners(schoolId){
+  detachLiveListeners();
+  COLLECTIONS.filter(c=>c!=='schools').forEach(col=>{
+    const unsub = db.collection(col).where('schoolId','==',schoolId).onSnapshot(snap=>{
+      DB[col] = snap.docs.map(d=>d.data());
+      renderCurrentView();
+      if(col==='notifications') refreshNotifCount();
+    }, err=>console.error(col, err));
+    liveUnsubs.push(unsub);
+  });
+  const schoolUnsub = db.collection('schools').doc(schoolId).onSnapshot(doc=>{
+    if(doc.exists){ currentSchool = doc.data(); document.getElementById('sbSchoolName').textContent = currentSchool.name; if(activeView==='admin') renderAdmin(); }
+  }, err=>console.error('schools', err));
+  liveUnsubs.push(schoolUnsub);
+}
+
+/* ---------------- toast ---------------- */
+function toast(msg, isError){
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast' + (isError?' error':'');
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(()=>t.remove(), 4200);
+}
+
+/* ---------------- audit log ---------------- */
+function logAudit(action){
+  if(!currentUser) return;
+  fsSet('auditLog', { id:uid(), schoolId: currentUser.schoolId, userId: currentUser.id, userName: currentUser.name, action, date: new Date().toISOString() }).catch(e=>console.error(e));
+}
+
+/* ---------------- theme ---------------- */
+function toggleTheme(){
+  const html = document.documentElement;
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('kavishe_theme', next);
+}
+(function initTheme(){ const saved = localStorage.getItem('kavishe_theme'); if(saved) document.documentElement.setAttribute('data-theme', saved); })();
+
+/* ---------------- password show/hide + strength ---------------- */
+function togglePw(id, btn){
+  const el = document.getElementById(id);
+  const show = el.type==='password';
+  el.type = show ? 'text' : 'password';
+  btn.textContent = show ? '🙈' : '👁️';
+}
+function updateStrength(){
+  const v = document.getElementById('regPassword').value;
+  let score = 0;
+  if(v.length>=6) score++;
+  if(v.length>=10) score++;
+  if(/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+  if(/[0-9]/.test(v)) score++;
+  if(/[^A-Za-z0-9]/.test(v)) score++;
+  const pct = [0,20,40,60,80,100][score];
+  const colors = ['#B33A3A','#B33A3A','#D9A441','#D9A441','#7FA98F','#2C4A3B'];
+  const labels = ['Weka nywila','Dhaifu sana','Dhaifu','Wastani','Nzuri','Imara sana'];
+  const fill = document.getElementById('strengthFill');
+  fill.style.width = pct+'%'; fill.style.background = colors[score];
+  document.getElementById('strengthLabel').textContent = labels[score];
+}
+
+/* ---------------- mobile sidebar ---------------- */
+function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('overlayMask').classList.add('active'); }
+function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlayMask').classList.remove('active'); }
+
+/* ---------------- network status ---------------- */
+function updateNetStatus(){
+  const el = document.getElementById('netStatus'); if(!el) return;
+  if(navigator.onLine){ el.textContent='🟢 Mtandaoni'; el.className='online'; } else { el.textContent='🔴 Nje ya Mtandao'; el.className='offline'; }
+}
+window.addEventListener('online', ()=>{updateNetStatus(); toast('Umerudi mtandaoni — mabadiliko yatasawazishwa kiotomatiki.');});
+window.addEventListener('offline', ()=>{updateNetStatus(); toast('Uko nje ya mtandao — mabadiliko yatahifadhiwa na kusawazishwa mtandao ukirudi.', true);});
+
+/* ================= AUTH TABS ================= */
+function switchAuthTab(mode){
+  document.getElementById('tabLoginBtn').classList.toggle('active', mode==='login');
+  document.getElementById('tabForgotBtn').classList.toggle('active', mode==='forgot');
+  document.getElementById('tabRegisterBtn').classList.toggle('active', mode==='register');
+  document.getElementById('loginForm').style.display = mode==='login' ? 'block':'none';
+  document.getElementById('forgotForm').style.display = mode==='forgot' ? 'block':'none';
+  document.getElementById('registerForm').style.display = mode==='register' ? 'block':'none';
+}
+function toggleRegMode(){
+  const mode = document.querySelector('input[name="regMode"]:checked').value;
+  document.getElementById('schoolNameField').style.display = mode==='new' ? 'block':'none';
+  document.getElementById('schoolCodeField').style.display = mode==='join' ? 'block':'none';
+  document.getElementById('joinPinHint').style.display = mode==='join' ? 'block':'none';
+}
+function setBtnLoading(id, loading, labelWhenIdle){
+  const btn = document.getElementById(id);
+  if(!btn) return;
+  btn.disabled = loading;
+  btn.innerHTML = loading ? '<span class="spinner"></span>Inatuma...' : labelWhenIdle;
+}
+
+/* ================= REGISTER ================= */
+async function handleRegister(e){
+  e.preventDefault();
+  if(!firebaseReady){ toast('Firebase haijaunganishwa bado. Kamilisha firebaseConfig kwanza.', true); return false; }
+  const mode = document.querySelector('input[name="regMode"]:checked').value;
+  const password = document.getElementById('regPassword').value;
+  const fullName = document.getElementById('regFullName').value.trim();
+  const title = document.getElementById('regTitle').value.trim();
+  const email = document.getElementById('regEmail').value.trim().toLowerCase();
+  const phone = document.getElementById('regPhone').value.trim();
+  const dob = document.getElementById('regDob').value.trim();
+  if(!email || !password || !fullName){ toast('Tafadhali jaza sehemu zote muhimu.', true); return false; }
+  if(!isValidEmail(email)){ toast('Weka barua pepe sahihi.', true); return false; }
+  if(password.length<6){ toast('Nywila lazima iwe angalau herufi 6.', true); return false; }
+  if(dob && !/^\d{2}-\d{2}$/.test(dob)){ toast('Tarehe ya kuzaliwa iandikwe kama siku-mwezi, mfano 25-06.', true); return false; }
+
+  setBtnLoading('registerSubmitBtn', true);
+  if(mode==='new'){
+    const schoolName = document.getElementById('regSchoolName').value.trim();
+    if(!schoolName){ toast('Weka jina la shule.', true); setBtnLoading('registerSubmitBtn', false, 'Jisajili'); return false; }
+    let cred;
+    try{ cred = await auth.createUserWithEmailAndPassword(email, password); }
+    catch(err){ toast(friendlyAuthError(err), true); setBtnLoading('registerSubmitBtn', false, 'Jisajili'); return false; }
+    try{
+      const schoolId = uid();
+      const code = await genUniqueSchoolCode(schoolName);
+      const adminPin = genAdminPin();
+      await fsSet('schools', { id:schoolId, name:schoolName, code, adminPin, createdAt:new Date().toISOString(), createdBy:cred.user.uid });
+      const pin = await genUniquePin();
+      await fsSet('users', { id:cred.user.uid, schoolId, name:fullName, title: title||'Mkuu wa Shule', email, phone, dob, pin,
+        role:'Head_Teacher', status:'active', createdAt:new Date().toISOString() });
+      document.getElementById('adminPinRevealValue').textContent = adminPin;
+      document.getElementById('adminPinRevealModal').classList.add('active');
+      toast('Shule imesajiliwa! Kodi ya shule yako ni: ' + code + ' — ihifadhi kuwatumia walimu wengine.');
+      // auth.onAuthStateChanged itamwingiza moja kwa moja
+    }catch(err){ console.error(err); toast('Hitilafu wakati wa kuandaa akaunti ya shule.', true); }
+    setBtnLoading('registerSubmitBtn', false, 'Jisajili');
+    return false;
+  } else {
+    const code = document.getElementById('regSchoolCode').value.trim().toUpperCase();
+    if(!code){ toast('Weka kodi ya shule.', true); setBtnLoading('registerSubmitBtn', false, 'Jisajili'); return false; }
+    let cred;
+    try{ cred = await auth.createUserWithEmailAndPassword(email, password); }
+    catch(err){ toast(friendlyAuthError(err), true); setBtnLoading('registerSubmitBtn', false, 'Jisajili'); return false; }
+    try{
+      const school = await fsQueryOne('schools','code',code);
+      if(!school){
+        toast('Kodi ya shule haipo. Thibitisha na Mkuu wa Shule.', true);
+        await cred.user.delete().catch(()=>{});
+        setBtnLoading('registerSubmitBtn', false, 'Jisajili');
+        return false;
+      }
+      const pin = await genUniquePin();
+      await fsSet('users', { id:cred.user.uid, schoolId:school.id, name:fullName, title: title||'Mwalimu', email, phone, dob, pin,
+        role:'Teacher', status:'pending', createdAt:new Date().toISOString() });
+      document.getElementById('pinRevealValue').textContent = pin;
+      document.getElementById('pinRevealModal').classList.add('active');
+      toast('Umesajiliwa! Akaunti yako inasubiri idhini ya Mkuu wa Shule au Naibu wake.');
+      await auth.signOut();
+      switchAuthTab('login');
+    }catch(err){ console.error(err); toast('Hitilafu wakati wa kujiunga na shule.', true); }
+    setBtnLoading('registerSubmitBtn', false, 'Jisajili');
+    return false;
+  }
+}
+
+/* ================= LOGIN ================= */
+async function handleLogin(e){
+  e.preventDefault();
+  if(!firebaseReady){ toast('Firebase haijaunganishwa bado. Kamilisha firebaseConfig kwanza.', true); return false; }
+  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const password = document.getElementById('loginPassword').value;
+  setBtnLoading('loginSubmitBtn', true);
+  try{ await auth.signInWithEmailAndPassword(email, password); }
+  catch(err){ toast(friendlyAuthError(err), true); }
+  setBtnLoading('loginSubmitBtn', false, 'Ingia');
+  return false;
+}
+
+async function handleForgotPassword(e){
+  e.preventDefault();
+  if(!firebaseReady){ toast('Firebase haijaunganishwa bado.', true); return false; }
+  const email = document.getElementById('forgotEmail').value.trim().toLowerCase();
+  setBtnLoading('forgotSubmitBtn', true);
+  try{ await auth.sendPasswordResetEmail(email); toast('Barua pepe ya kubadili nywila imetumwa — angalia inbox yako.'); switchAuthTab('login'); }
+  catch(err){ toast(friendlyAuthError(err), true); }
+  setBtnLoading('forgotSubmitBtn', false, 'Tuma Kiungo cha Kubadili Nywila');
+  return false;
+}
+
+function handleLogout(){
+  if(currentUser) logAudit('Ametoka mfumoni (logout)');
+  window._adminUnlocked = false;
+  detachLiveListeners();
+  currentUser=null; currentSchool=null;
+  auth.signOut();
+  document.getElementById('appShell').style.display='none';
+  document.getElementById('authScreen').style.display='flex';
+}
+function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+
+/* ================= BOOT / ROUTER ================= */
+async function bootApp(userDoc){
+  currentUser = userDoc;
+  currentSchool = await fsQueryOne('schools','id',currentUser.schoolId);
+  document.getElementById('authScreen').style.display='none';
+  document.getElementById('appShell').style.display='block';
+  document.getElementById('sbSchoolName').textContent = currentSchool ? currentSchool.name : 'Kavishe';
+  document.title = (currentSchool ? currentSchool.name : 'Kavishe') + ' — Teachers App';
+  document.getElementById('roleStamp').textContent = roleLabel(currentUser.role);
+  buildNav();
+  updateNetStatus();
+  attachSchoolListeners(currentUser.schoolId);
+  logAudit('Ameingia mfumoni (login)');
+  showView('dashboard');
+  closeSidebar();
+}
+
+function roleLabel(role){
+  return { Head_Teacher:'MKUU WA SHULE', Deputy_Head_Teacher:'NAIBU MKUU', Academic_Master:'TAALUMA', Teacher:'MWALIMU' }[role] || role;
+}
+
+const ENTITY_CONFIGS = {
+  lessonPlans: { label:'Mipango ya Somo', icon:'📘', owner:true, printable:true, fields:[
+    {name:'title',label:'Kichwa cha Somo',type:'text'},{name:'subject',label:'Somo',type:'text'},
+    {name:'klass',label:'Darasa',type:'text'},{name:'date',label:'Tarehe',type:'date'},
+    {name:'content',label:'Maudhui ya Mpango',type:'textarea'} ]},
+  schemes: { label:'Miradi ya Kazi (Scheme of Work)', icon:'🗂️', owner:true, printable:true, fields:[
+    {name:'subject',label:'Somo',type:'text'},{name:'term',label:'Muhula',type:'text'},
+    {name:'week',label:'Wiki',type:'text'},{name:'topic',label:'Mada',type:'text'},
+    {name:'content',label:'Maelezo',type:'textarea'} ]},
+  notes: { label:'Maelezo ya Somo', icon:'📝', owner:true, printable:true, fields:[
+    {name:'title',label:'Kichwa',type:'text'},{name:'subject',label:'Somo',type:'text'},
+    {name:'klass',label:'Darasa',type:'text'},{name:'date',label:'Tarehe',type:'date'},
+    {name:'content',label:'Maelezo',type:'textarea'} ]},
+  resources: { label:'Rasilimali za Kufundishia', icon:'📦', owner:true, fields:[
+    {name:'title',label:'Kichwa',type:'text'},{name:'subject',label:'Somo',type:'text'},
+    {name:'type',label:'Aina',type:'select',options:['Kiungo (Link)','Faili','Maelezo']},
+    {name:'content',label:'Kiungo/Maelezo',type:'textarea'} ]},
+  announcements: { label:'Matangazo', icon:'📢', owner:false, restrictAddTo:['Head_Teacher','Deputy_Head_Teacher','Academic_Master'], fields:[
+    {name:'title',label:'Kichwa',type:'text'},{name:'content',label:'Ujumbe',type:'textarea'} ]},
+  documents: { label:'Nyaraka', icon:'📄', owner:true, fields:[
+    {name:'name',label:'Jina la Hati',type:'text'},{name:'description',label:'Maelezo/Kiungo',type:'textarea'} ]},
+  calendarEvents: { label:'Kalenda', icon:'📅', owner:false, fields:[
+    {name:'title',label:'Tukio',type:'text'},{name:'date',label:'Tarehe',type:'date'},{name:'description',label:'Maelezo',type:'textarea'} ]},
+  meetings: { label:'Mikutano', icon:'🧑‍🤝‍🧑', owner:false, restrictAddTo:['Head_Teacher','Deputy_Head_Teacher','Academic_Master'], fields:[
+    {name:'title',label:'Mada ya Mkutano',type:'text'},{name:'date',label:'Tarehe',type:'date'},
+    {name:'time',label:'Muda',type:'text'},{name:'location',label:'Mahali',type:'text'},{name:'agenda',label:'Ajenda',type:'textarea'} ]},
+  tasks: { label:'Majukumu', icon:'✅', owner:false, fields:[
+    {name:'title',label:'Jukumu',type:'text'},{name:'assignedToEmail',label:'Amepewa (barua pepe)',type:'text'},
+    {name:'dueDate',label:'Muda wa Mwisho',type:'date'},{name:'status',label:'Hali',type:'select',options:['Inaendelea','Imekamilika']} ]}
+};
+
+const MENU = [
+  { section:'Kuu', items:[ {key:'dashboard', label:'Dashibodi', icon:'🏠'} ]},
+  { section:'Wafanyakazi', items:[
+    {key:'teachers', label:'Walimu', icon:'👩‍🏫'}, {key:'departments', label:'Idara', icon:'🏛️'},
+    {key:'timetable', label:'Ratiba', icon:'🗓️'}, {key:'substitute', label:'Tafuta Mbadala', icon:'🔁'} ]},
+  { section:'Taaluma', items:[
+    {key:'lessonPlans', label:'Mipango ya Somo', icon:'📘'}, {key:'schemes', label:'Scheme of Work', icon:'🗂️'},
+    {key:'notes', label:'Maelezo ya Somo', icon:'📝'}, {key:'resources', label:'Rasilimali za Kufundishia', icon:'📦'} ]},
+  { section:'Mawasiliano', items:[
+    {key:'announcements', label:'Matangazo', icon:'📢'}, {key:'chat', label:'Soga za Wafanyakazi', icon:'💬'},
+    {key:'notifications', label:'Arifa', icon:'🔔'} ]},
+  { section:'Uratibu', items:[
+    {key:'documents', label:'Nyaraka', icon:'📄'}, {key:'calendarEvents', label:'Kalenda', icon:'📅'},
+    {key:'meetings', label:'Mikutano', icon:'🧑‍🤝‍🧑'}, {key:'tasks', label:'Majukumu', icon:'✅'} ]},
+  { section:'Uongozi', adminOnly:true, items:[
+    {key:'admin', label:'Dashibodi ya Uongozi', icon:'🛡️'}, {key:'audit', label:'Kumbukumbu za Shughuli', icon:'🕵️'} ]},
+];
+
+function buildNav(){
+  const nav = document.getElementById('navMenu');
+  const isAdmin = (currentUser.role==='Head_Teacher' || currentUser.role==='Deputy_Head_Teacher');
+  let html='';
+  MENU.forEach(sec=>{
+    if(sec.adminOnly && !isAdmin) return;
+    html += `<div class="section-label">${sec.section}</div>`;
+    sec.items.forEach(it=>{ html += `<button data-view="${it.key}" onclick="showView('${it.key}')"><span class="icon">${it.icon}</span>${it.label}</button>`; });
+  });
+  nav.innerHTML = html;
+}
+
+function showView(key){
+  if((key==='admin' || key==='audit')){
+    if(!(currentUser.role==='Head_Teacher' || currentUser.role==='Deputy_Head_Teacher')){ toast('Huna ruhusa ya kufikia sehemu hii.', true); return; }
+    if(!window._adminUnlocked){ pendingAdminView = key; openPinModal(); return; }
+  }
+  activeView = key;
+  closeSidebar();
+  renderCurrentView();
+}
+function renderCurrentView(){
+  if(!currentUser) return;
+  const key = activeView;
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active', b.dataset.view===key));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  const el = document.getElementById('view-'+key);
+  if(el) el.classList.add('active');
+  const titles = {dashboard:'Dashibodi', teachers:'Walimu', departments:'Idara', timetable:'Ratiba',
+    substitute:'Tafuta Mbadala', announcements:'Matangazo', chat:'Soga za Wafanyakazi', notifications:'Arifa',
+    documents:'Nyaraka', calendarEvents:'Kalenda', meetings:'Mikutano', tasks:'Majukumu',
+    admin:'Dashibodi ya Uongozi', audit:'Kumbukumbu za Shughuli',
+    lessonPlans:'Mipango ya Somo', schemes:'Scheme of Work', notes:'Maelezo ya Somo', resources:'Rasilimali za Kufundishia'};
+  document.getElementById('viewTitle').textContent = titles[key] || key;
+
+  if(key==='dashboard') renderDashboard();
+  else if(key==='teachers') renderTeachers();
+  else if(key==='departments') renderDepartments();
+  else if(key==='timetable') renderTimetable();
+  else if(key==='substitute') renderSubstituteFinder();
+  else if(key==='chat') renderChat();
+  else if(key==='notifications') renderNotifFull();
+  else if(key==='admin') renderAdmin();
+  else if(key==='audit') renderAudit();
+  else if(ENTITY_CONFIGS[key]) renderEntityView(key);
+}
+
+/* ================= ADMIN PIN GATE (PIN ya shule, imehifadhiwa Firestore, siyo hardcoded) ================= */
+let pendingAdminView = null;
+function openPinModal(){ document.getElementById('pinInput').value=''; document.getElementById('pinModal').classList.add('active'); }
+function verifyAdminPin(){
+  const pin = document.getElementById('pinInput').value.trim();
+  const expected = currentSchool ? currentSchool.adminPin : null;
+  if(!expected){ toast('PIN ya uongozi ya shule haijawekwa. Wasiliana na Mkuu wa Shule.', true); return; }
+  if(pin === expected){
+    window._adminUnlocked = true;
+    closeModal('pinModal');
+    logAudit('Ameingia kwenye Dashibodi ya Uongozi (PIN sahihi)');
+    if(pendingAdminView){ activeView = pendingAdminView; renderCurrentView(); }
+  } else { toast('PIN si sahihi.', true); logAudit('Jaribio potofu la kuingia Dashibodi ya Uongozi'); }
+}
+function openChangeAdminPinModal(){
+  if(currentUser.role!=='Head_Teacher'){ toast('Mkuu wa Shule pekee ndiye anayeweza kubadilisha PIN hii.', true); return; }
+  document.getElementById('newAdminPinInput').value='';
+  document.getElementById('changeAdminPinModal').classList.add('active');
+}
+async function submitChangeAdminPin(){
+  const val = document.getElementById('newAdminPinInput').value.trim();
+  if(!/^\d{4,8}$/.test(val)){ toast('PIN lazima iwe namba 4 hadi 8.', true); return; }
+  try{
+    await fsUpdate('schools', currentSchool.id, {adminPin: val});
+    logAudit('Amebadilisha PIN ya Dashibodi ya Uongozi');
+    toast('PIN ya uongozi imebadilishwa.');
+    closeModal('changeAdminPinModal');
+  }catch(e){ console.error(e); toast('Imeshindikana kubadilisha PIN. Angalia Kanuni za Firestore.', true); }
+}
+
+/* ================= DASHBOARD ================= */
+function schoolScoped(arr){ return (arr||[]).filter(x=>x.schoolId===currentUser.schoolId); }
+
+function renderDashboard(){
+  if(currentUser.role==='Teacher' || currentUser.role==='Academic_Master'){
+    document.getElementById('myPinHost').innerHTML = `<div class="card"><b>🔑 PIN Yako:</b> <span class="pill pin-pill">${currentUser.pin||'—'}</span> <span class="hint">Kitambulisho chako binafsi. Ukihitaji msaada wa kutambuliwa, mwombe Mkuu wa Shule/Naibu.</span></div>`;
+  } else { document.getElementById('myPinHost').innerHTML=''; }
+
+  const today = new Date();
+  const todayStr = String(today.getDate()).padStart(2,'0')+'-'+String(today.getMonth()+1).padStart(2,'0');
+  const monthStr = String(today.getMonth()+1).padStart(2,'0');
+  const bdayToday = schoolScoped(DB.users).filter(u=>u.dob===todayStr);
+  const bdayMonth = schoolScoped(DB.users).filter(u=>u.dob && u.dob.split('-')[1]===monthStr && u.dob!==todayStr);
+  let bHtml='';
+  if(bdayToday.length) bHtml += `<div class="birthday-banner">🎂 Kesho njema! Leo ni siku ya kuzaliwa ya: ${bdayToday.map(u=>escapeHtml(u.name)).join(', ')}</div>`;
+  if(bdayMonth.length) bHtml += `<div class="birthday-banner" style="background:linear-gradient(90deg,var(--sage),#cfe7d6)">🎈 Siku za kuzaliwa mwezi huu: ${bdayMonth.map(u=>escapeHtml(u.name)).join(', ')}</div>`;
+  document.getElementById('birthdayHost').innerHTML = bHtml;
+
+  const teachers = schoolScoped(DB.users).filter(u=>u.status==='active');
+  const plans = schoolScoped(DB.lessonPlans).length;
+  const tasksOpen = schoolScoped(DB.tasks).filter(t=>t.status!=='Imekamilika').length;
+  document.getElementById('statGrid').innerHTML = `
+    <div class="stat"><div class="num">${teachers.length}</div><div class="lbl">Wafanyakazi Hai</div></div>
+    <div class="stat"><div class="num">${plans}</div><div class="lbl">Mipango ya Somo</div></div>
+    <div class="stat"><div class="num">${tasksOpen}</div><div class="lbl">Majukumu Yanayoendelea</div></div>`;
+
+  const anns = schoolScoped(DB.announcements).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,4);
+  document.getElementById('dashAnnouncements').innerHTML = anns.length ? anns.map(a=>`<div style="padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)"><b>${escapeHtml(a.title)}</b><div style="font-size:.8rem;color:#8a8265">${escapeHtml((a.content||'').slice(0,90))}</div></div>`).join('') : '<div class="empty-state">Hakuna matangazo bado.</div>';
+
+  const myTasks = schoolScoped(DB.tasks).filter(t=>t.assignedToEmail===currentUser.email).slice(0,5);
+  document.getElementById('dashTasks').innerHTML = myTasks.length ? myTasks.map(t=>`<div style="padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)">${escapeHtml(t.title)} <span class="pill">${escapeHtml(t.status)}</span></div>`).join('') : '<div class="empty-state">Huna majukumu kwa sasa.</div>';
+}
+function escapeHtml(s){ return (s||'').toString().replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+/* ================= TEACHERS ================= */
+function renderTeachers(){
+  const list = schoolScoped(DB.users);
+  const isAdmin = (currentUser.role==='Head_Teacher' || currentUser.role==='Deputy_Head_Teacher');
+  const rows = list.map(u=>`
+    <tr>
+      <td>${escapeHtml(u.name)}</td><td>${escapeHtml(u.title||'—')}</td>
+      <td><span class="pill role-${u.role}">${roleLabel(u.role)}</span></td>
+      <td>${escapeHtml(u.email||'—')}</td>
+      <td>${u.status==='pending' ? '<span class="pill" style="background:#f6e4c9">Inasubiri Idhini</span>' : (u.status==='suspended' ? '<span class="pill" style="background:#f6d3d3">Imesimamishwa</span>' : '<span class="pill" style="background:#dfeee2">Hai</span>')}</td>
+      <td>${isAdmin && u.id!==currentUser.id ? adminTeacherActions(u) : ''}</td>
+    </tr>`).join('');
+  document.getElementById('teachersTable').innerHTML = `
+    <table><thead><tr><th>Jina</th><th>Wadhifa</th><th>Cheo</th><th>Barua Pepe</th><th>Hali</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6" class="empty-state">Hakuna walimu bado.</td></tr>'}</tbody></table>`;
+}
+function adminTeacherActions(u){
+  let btns='';
+  if(u.status==='pending') btns += `<button class="btn small" onclick="approveUser('${u.id}')">Idhinisha</button> `;
+  if(u.status==='active') btns += `<button class="btn small red" onclick="suspendUser('${u.id}')">Simamisha</button> `;
+  if(u.status==='suspended') btns += `<button class="btn small" onclick="reactivateUser('${u.id}')">Rejesha</button> `;
+  if(u.role==='Teacher' && u.status==='active' && currentUser.role==='Head_Teacher'){
+    btns += `<button class="btn small outline" onclick="promoteUser('${u.id}','Academic_Master')">Fanya Taaluma</button> `;
+    btns += `<button class="btn small outline" onclick="promoteUser('${u.id}','Deputy_Head_Teacher')">Fanya Naibu</button> `;
+  }
+  if(currentUser.role==='Head_Teacher'){ btns += `<button class="btn small red" onclick="deleteUserFully('${u.id}','${escapeHtml(u.name)}')">Futa Kabisa</button>`; }
+  return btns;
+}
+async function approveUser(id){ const u=DB.users.find(x=>x.id===id); await fsUpdate('users',id,{status:'active'}); logAudit('Ameidhinisha mtumiaji: '+u.name); toast('Mtumiaji ameidhinishwa.'); }
+async function suspendUser(id){ const u=DB.users.find(x=>x.id===id); await fsUpdate('users',id,{status:'suspended'}); logAudit('Amesimamisha mtumiaji: '+u.name); toast('Mtumiaji amesimamishwa.'); }
+async function reactivateUser(id){ const u=DB.users.find(x=>x.id===id); await fsUpdate('users',id,{status:'active'}); logAudit('Amerejesha mtumiaji: '+u.name); toast('Mtumiaji amerejeshwa.'); }
+async function promoteUser(id, role){ const u=DB.users.find(x=>x.id===id); await fsUpdate('users',id,{role}); logAudit('Amebadilisha cheo cha '+u.name+' kuwa '+roleLabel(role)); toast('Cheo kimebadilishwa.'); }
+async function deleteUserFully(id, name){
+  if(!confirm('Una uhakika unataka kumfuta '+name+' kabisa? Data yake ya mfumo itapotea (huwezi kutendua).')) return;
+  await fsDelete('users', id);
+  logAudit('Amemfuta kabisa mtumiaji: '+name);
+  toast('Mtumiaji amefutwa kwenye Firestore. (Akaunti yake ya kuingia — Authentication — inaweza kufutwa kwenye Firebase Console > Authentication, au kwa kutumia Cloud Function ya "onUserDelete" endapo umeitengeneza.)');
+}
+
+/* ================= DEPARTMENTS ================= */
+function renderDepartments(){
+  const isAdmin = (currentUser.role==='Head_Teacher' || currentUser.role==='Deputy_Head_Teacher' || currentUser.role==='Academic_Master');
+  const list = schoolScoped(DB.departments);
+  const rows = list.map(d=>{
+    const head = DB.users.find(u=>u.id===d.headUserId);
+    return `<tr><td>${escapeHtml(d.name)}</td><td>${head?escapeHtml(head.name):'—'}</td>
+      <td>${isAdmin?`<button class="btn small red" onclick="deleteDept('${d.id}')">Futa</button>`:''}</td></tr>`;
+  }).join('');
+  const teacherOptions = schoolScoped(DB.users).filter(u=>u.status==='active').map(u=>`<option value="${u.id}">${escapeHtml(u.name)}</option>`).join('');
+  document.getElementById('departmentsHost').innerHTML = `
+    ${isAdmin ? `<div class="form-card"><div class="form-grid">
+      <div class="field"><label>Jina la Idara</label><input id="deptName" type="text" placeholder="mfano: Sayansi"></div>
+      <div class="field"><label>Mkuu wa Idara</label><select id="deptHead"><option value="">—</option>${teacherOptions}</select></div>
+    </div><button class="btn" onclick="addDept()">➕ Ongeza Idara</button></div>` : ''}
+    <div class="card"><div class="table-wrap"><table><thead><tr><th>Idara</th><th>Mkuu wa Idara</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="3" class="empty-state">Hakuna idara bado.</td></tr>'}</tbody></table></div></div>`;
+}
+async function addDept(){
+  const name = document.getElementById('deptName').value.trim();
+  const headUserId = document.getElementById('deptHead').value;
+  if(!name){ toast('Weka jina la idara.', true); return; }
+  await fsSet('departments', { id:uid(), schoolId:currentUser.schoolId, ownerId:currentUser.id, name, headUserId });
+  logAudit('Ameongeza idara: '+name); toast('Idara imeongezwa.');
+}
+async function deleteDept(id){ if(!confirm('Futa idara hii?')) return; await fsDelete('departments',id); logAudit('Amefuta idara.'); }
+
+/* ================= TIMETABLE ================= */
+const DAYS = ['Jumatatu','Jumanne','Jumatano','Alhamisi','Ijumaa'];
+function renderTimetable(){
+  const isAdmin = (currentUser.role==='Head_Teacher' || currentUser.role==='Deputy_Head_Teacher' || currentUser.role==='Academic_Master');
+  const list = schoolScoped(DB.timetable);
+  const teacherOptions = schoolScoped(DB.users).filter(u=>u.status==='active').map(u=>`<option value="${u.id}">${escapeHtml(u.name)}</option>`).join('');
+  const rows = list.slice().sort((a,b)=>DAYS.indexOf(a.day)-DAYS.indexOf(b.day) || a.period-b.period).map(t=>{
+    const teacher = DB.users.find(u=>u.id===t.teacherId);
+    return `<tr><td>${escapeHtml(t.day)}</td><td>Kipindi ${t.period}</td><td>${escapeHtml(t.klass)}</td><td>${escapeHtml(t.subject)}</td><td>${teacher?escapeHtml(teacher.name):'—'}</td>
+      <td>${isAdmin?`<button class="btn small red" onclick="deleteTT('${t.id}')">Futa</button>`:''}</td></tr>`;
+  }).join('');
+  document.getElementById('timetableHost').innerHTML = `
+    ${isAdmin ? `<div class="form-card"><div class="form-grid">
+      <div class="field"><label>Siku</label><select id="ttDay">${DAYS.map(d=>`<option>${d}</option>`).join('')}</select></div>
+      <div class="field"><label>Kipindi (namba)</label><input id="ttPeriod" type="number" min="1" max="10" value="1"></div>
+      <div class="field"><label>Darasa</label><input id="ttClass" type="text" placeholder="mfano: Darasa la 6"></div>
+      <div class="field"><label>Somo</label><input id="ttSubject" type="text"></div>
+      <div class="field"><label>Mwalimu</label><select id="ttTeacher">${teacherOptions}</select></div>
+    </div><button class="btn" onclick="addTT()">➕ Ongeza Ratiba</button></div>` : ''}
+    <div class="card"><div class="table-wrap"><table><thead><tr><th>Siku</th><th>Kipindi</th><th>Darasa</th><th>Somo</th><th>Mwalimu</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6" class="empty-state">Hakuna ratiba bado.</td></tr>'}</tbody></table></div></div>`;
+}
+async function addTT(){
+  const day = document.getElementById('ttDay').value;
+  const period = parseInt(document.getElementById('ttPeriod').value,10);
+  const klass = document.getElementById('ttClass').value.trim();
+  const subject = document.getElementById('ttSubject').value.trim();
+  const teacherId = document.getElementById('ttTeacher').value;
+  if(!klass || !subject || !teacherId){ toast('Jaza taarifa zote za ratiba.', true); return; }
+  const clash = schoolScoped(DB.timetable).find(t=>t.day===day && t.period===period && t.teacherId===teacherId);
+  if(clash){ toast('Mwalimu huyu tayari ana kipindi hicho siku hiyo!', true); return; }
+  await fsSet('timetable', { id:uid(), schoolId:currentUser.schoolId, ownerId:currentUser.id, day, period, klass, subject, teacherId });
+  logAudit('Ameongeza ratiba: '+subject+' - '+day); toast('Ratiba imeongezwa.');
+}
+async function deleteTT(id){ await fsDelete('timetable', id); logAudit('Amefuta ratiba.'); }
+
+/* ================= TAFUTA MBADALA ================= */
+function renderSubstituteFinder(){
+  const teacherOptions = schoolScoped(DB.users).filter(u=>u.status==='active').map(u=>`<option value="${u.id}">${escapeHtml(u.name)}</option>`).join('');
+  document.getElementById('substituteHost').innerHTML = `
+    <div class="card">
+      <h3 style="margin-top:0">🔁 Tafuta Mwalimu Mbadala</h3>
+      <p class="hint">Chagua mwalimu asiyepo, siku na kipindi — mfumo utapendekeza walimu walio huru wakati huo.</p>
+      <div class="form-grid">
+        <div class="field"><label>Mwalimu Asiyepo</label><select id="subTeacher">${teacherOptions}</select></div>
+        <div class="field"><label>Siku</label><select id="subDay">${DAYS.map(d=>`<option>${d}</option>`).join('')}</select></div>
+        <div class="field"><label>Kipindi</label><input id="subPeriod" type="number" min="1" max="10" value="1"></div>
+      </div>
+      <button class="btn gold" onclick="findSubstitute()">Tafuta Mbadala</button>
+      <div class="substitute-result" id="subResult" style="display:none"></div>
+    </div>`;
+}
+function findSubstitute(){
+  const absentId = document.getElementById('subTeacher').value;
+  const day = document.getElementById('subDay').value;
+  const period = parseInt(document.getElementById('subPeriod').value,10);
+  const busyIds = new Set(schoolScoped(DB.timetable).filter(t=>t.day===day && t.period===period).map(t=>t.teacherId));
+  const free = schoolScoped(DB.users).filter(u=>u.status==='active' && u.id!==absentId && !busyIds.has(u.id));
+  const box = document.getElementById('subResult'); box.style.display='block';
+  if(free.length===0){ box.innerHTML = '<div class="empty-state">Hakuna mwalimu huru kipindi hicho.</div>'; return; }
+  box.innerHTML = '<b>Walimu walio huru:</b><ul>' + free.map(u=>`<li>${escapeHtml(u.name)} — ${escapeHtml(u.title||roleLabel(u.role))}</li>`).join('') + '</ul>';
+  logAudit('Ametafuta mwalimu mbadala kwa siku '+day+' kipindi '+period);
+}
+
+/* ================= GENERIC ENTITY CRUD ================= */
+function renderEntityView(key){
+  const cfg = ENTITY_CONFIGS[key];
+  const host = document.getElementById('view-'+key);
+  const items = schoolScoped(DB[key]).slice().reverse();
+  const canAdd = !cfg.restrictAddTo || cfg.restrictAddTo.includes(currentUser.role);
+  const formFields = cfg.fields.map(f=>{
+    if(f.type==='textarea') return `<div class="field" style="grid-column:1/-1"><label>${f.label}</label><textarea id="ef_${key}_${f.name}"></textarea></div>`;
+    if(f.type==='select') return `<div class="field"><label>${f.label}</label><select id="ef_${key}_${f.name}">${f.options.map(o=>`<option>${o}</option>`).join('')}</select></div>`;
+    return `<div class="field"><label>${f.label}</label><input type="${f.type}" id="ef_${key}_${f.name}"></div>`;
+  }).join('');
+  const rows = items.map(it=>{
+    const owner = DB.users.find(u=>u.id===it.ownerId);
+    const canEdit = (it.ownerId===currentUser.id) || currentUser.role==='Head_Teacher' || currentUser.role==='Deputy_Head_Teacher';
+    const cells = cfg.fields.map(f=>`<td>${escapeHtml((it[f.name]||'').toString().slice(0, (f.name==='content'||f.name==='description'||f.name==='agenda')?60:200))}</td>`).join('');
+    return `<tr>${cells}<td>${owner?escapeHtml(owner.name):'—'}</td><td>
+        ${cfg.printable ? `<button class="btn small" onclick="printEntity('${key}','${it.id}')">🖨️</button>` : ''}
+        ${canEdit ? `<button class="btn small red" onclick="deleteEntity('${key}','${it.id}')">Futa</button>` : ''}
+      </td></tr>`;
+  }).join('');
+  host.innerHTML = `
+    ${canAdd ? `<div class="form-card"><div class="form-grid">${formFields}</div>
+      <button class="btn" style="margin-top:10px" onclick="addEntity('${key}')">➕ Ongeza ${cfg.label}</button></div>`
+      : `<p class="hint">Sehemu hii inatumika kwa uongozi pekee kuongeza; wewe unaweza kuona tu.</p>`}
+    <div class="card"><div class="table-wrap"><table><thead><tr>${cfg.fields.map(f=>`<th>${f.label}</th>`).join('')}<th>Mwenye</th><th></th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="${cfg.fields.length+2}" class="empty-state">Hakuna taarifa bado.</td></tr>`}</tbody></table></div></div>`;
+}
+async function addEntity(key){
+  const cfg = ENTITY_CONFIGS[key];
+  if(cfg.restrictAddTo && !cfg.restrictAddTo.includes(currentUser.role)){ toast('Huna ruhusa ya kuongeza hapa.', true); return; }
+  const obj = { id:uid(), schoolId:currentUser.schoolId, ownerId:currentUser.id, createdAt:new Date().toISOString() };
+  let hasValue=false;
+  cfg.fields.forEach(f=>{ const el = document.getElementById(`ef_${key}_${f.name}`); obj[f.name] = el.value.trim(); if(obj[f.name]) hasValue=true; });
+  if(!hasValue){ toast('Jaza angalau sehemu moja.', true); return; }
+  await fsSet(key, obj);
+  logAudit('Ameongeza kipengele katika '+cfg.label);
+  if(key==='announcements') notifyAll(`Tangazo jipya: ${obj.title||''}`);
+  toast(cfg.label+' imeongezwa.');
+}
+async function deleteEntity(key,id){ if(!confirm('Una uhakika unataka kufuta?')) return; await fsDelete(key,id); logAudit('Amefuta kipengele katika '+ENTITY_CONFIGS[key].label); }
+function printEntity(key,id){
+  const cfg = ENTITY_CONFIGS[key];
+  const item = DB[key].find(x=>x.id===id);
+  const owner = DB.users.find(u=>u.id===item.ownerId);
+  let html = `<h2>${cfg.label}</h2><h3>${escapeHtml(currentSchool.name)}</h3><hr>`;
+  cfg.fields.forEach(f=>{ html += `<p><b>${f.label}:</b> ${escapeHtml(item[f.name]||'')}</p>`; });
+  html += `<p><b>Imeandaliwa na:</b> ${owner?escapeHtml(owner.name):'—'}</p>`;
+  document.getElementById('printArea').innerHTML = html;
+  window.print();
+}
+
+/* ================= STAFF CHAT ================= */
+function renderChat(){
+  const isAdmin = (currentUser.role==='Head_Teacher' || currentUser.role==='Deputy_Head_Teacher');
+  const list = schoolScoped(DB.chat).slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(-100);
+  const box = document.getElementById('chatMessages');
+  box.innerHTML = list.map(m=>{
+    const u = DB.users.find(x=>x.id===m.userId);
+    const mine = m.userId===currentUser.id;
+    const canDelete = mine || isAdmin;
+    return `<div class="msg ${mine?'me':''}"><span class="who">${u?escapeHtml(u.name):'Aliyeondoka'} · ${new Date(m.date).toLocaleTimeString('sw',{hour:'2-digit',minute:'2-digit'})}${canDelete?` <span class="del" onclick="deleteChat('${m.id}')">✕ futa</span>`:''}</span>${escapeHtml(m.text)}</div>`;
+  }).join('') || '<div class="empty-state">Hakuna ujumbe bado. Anza mazungumzo!</div>';
+  box.scrollTop = box.scrollHeight;
+}
+async function sendChat(){
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if(!text) return;
+  await fsSet('chat', { id:uid(), schoolId:currentUser.schoolId, userId:currentUser.id, text, date:new Date().toISOString() });
+  input.value='';
+}
+async function deleteChat(id){ await fsDelete('chat', id); logAudit('Amefuta ujumbe wa soga.'); }
+
+/* ================= NOTIFICATIONS ================= */
+function notifyAll(message){ fsSet('notifications', { id:uid(), schoolId:currentUser.schoolId, ownerId:currentUser.id, message, date:new Date().toISOString(), readBy:[] }); }
+function refreshNotifCount(){
+  const list = schoolScoped(DB.notifications);
+  const unread = list.filter(n=>!(n.readBy||[]).includes(currentUser.id));
+  const el = document.getElementById('notifCount');
+  if(!el) return;
+  if(unread.length>0){ el.style.display='flex'; el.textContent = unread.length; } else el.style.display='none';
+}
+function toggleNotifPanel(){
+  const panel = document.getElementById('notifPanel');
+  panel.classList.toggle('active');
+  if(panel.classList.contains('active')){
+    const list = schoolScoped(DB.notifications).slice().reverse().slice(0,15);
+    panel.innerHTML = list.map(n=>`<div class="notif-item">${escapeHtml(n.message)}<small>${new Date(n.date).toLocaleString('sw')}</small></div>`).join('') || '<div class="empty-state">Hakuna arifa.</div>';
+    list.forEach(n=>{ if(!(n.readBy||[]).includes(currentUser.id)){ const readBy=(n.readBy||[]).concat(currentUser.id); fsUpdate('notifications', n.id, {readBy}).catch(()=>{}); } });
+  }
+}
+function renderNotifFull(){
+  const list = schoolScoped(DB.notifications).slice().reverse();
+  document.getElementById('notifFullList').innerHTML = list.map(n=>`<div class="notif-item">${escapeHtml(n.message)}<small>${new Date(n.date).toLocaleString('sw')}</small></div>`).join('') || '<div class="empty-state">Hakuna arifa bado.</div>';
+}
+
+/* ================= ADMIN DASHBOARD ================= */
+function renderAdmin(){
+  const school = currentSchool;
+  const pendingUsers = schoolScoped(DB.users).filter(u=>u.status==='pending');
+  const allActive = schoolScoped(DB.users).filter(u=>u.status!=='pending');
+  document.getElementById('adminHost').innerHTML = `
+    <div class="card"><h3 style="margin-top:0">🏫 Taarifa za Shule</h3>
+      <p><b>Jina:</b> ${escapeHtml(school.name)} &nbsp; <b>Kodi ya Kujiunga:</b> <code>${escapeHtml(school.code)}</code></p>
+      <p class="hint">Shiriki kodi hii tu na wafanyakazi wa shule yako.</p>
+      ${currentUser.role==='Head_Teacher' ? `<button class="btn small outline" onclick="openChangeAdminPinModal()">🔄 Badilisha PIN ya Uongozi</button>` : ''}
+    </div>
+    <div class="card"><h3 style="margin-top:0">⏳ Wanaosubiri Idhini (${pendingUsers.length})</h3>
+      ${pendingUsers.length ? pendingUsers.map(u=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06);flex-wrap:wrap;gap:8px">
+        <span>${escapeHtml(u.name)} — ${roleLabel(u.role)}</span>
+        <button class="btn small" onclick="approveUser('${u.id}')">Idhinisha</button></div>`).join('') : '<div class="empty-state">Hakuna maombi mapya.</div>'}</div>
+    <div class="card"><h3 style="margin-top:0">🔑 PIN za Wafanyakazi (kwa msaada wa kutambua)</h3>
+      <div class="table-wrap"><table><thead><tr><th>Jina</th><th>Barua Pepe</th><th>PIN</th></tr></thead>
+      <tbody>${allActive.map(u=>`<tr><td>${escapeHtml(u.name)}</td><td>${escapeHtml(u.email)}</td><td><span class="pill pin-pill">${escapeHtml(u.pin||'—')}</span></td></tr>`).join('') || '<tr><td colspan="3" class="empty-state">Hakuna wafanyakazi bado.</td></tr>'}</tbody></table></div></div>
+    <div class="card"><h3 style="margin-top:0">📊 Muhtasari</h3>
+      <div class="grid cols-3">
+        <div class="stat"><div class="num">${schoolScoped(DB.users).length}</div><div class="lbl">Watumiaji Wote</div></div>
+        <div class="stat"><div class="num">${schoolScoped(DB.departments).length}</div><div class="lbl">Idara</div></div>
+        <div class="stat"><div class="num">${schoolScoped(DB.auditLog).length}</div><div class="lbl">Shughuli Zilizorekodiwa</div></div>
+      </div></div>`;
+}
+
+/* ================= AUDIT LOG ================= */
+function renderAudit(){
+  const list = schoolScoped(DB.auditLog).slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,200);
+  const rows = list.map(a=>`<tr><td>${new Date(a.date).toLocaleString('sw')}</td><td>${escapeHtml(a.userName)}</td><td>${escapeHtml(a.action)}</td></tr>`).join('');
+  document.getElementById('auditTable').innerHTML = `<table><thead><tr><th>Tarehe/Muda</th><th>Mtumiaji</th><th>Shughuli</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="3" class="empty-state">Hakuna kumbukumbu bado.</td></tr>'}</tbody></table>`;
+}
+
+/* ================= BACKUP ================= */
+function exportBackup(){
+  const data = { school: currentSchool, exportedAt: new Date().toISOString() };
+  COLLECTIONS.filter(c=>c!=='schools').forEach(c=>{ data[c] = schoolScoped(DB[c]); });
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `kavishe-backup-${(currentSchool.name||'shule').replace(/\s+/g,'_')}-${Date.now()}.json`;
+  a.click(); URL.revokeObjectURL(url);
+  logAudit('Amepakua nakala ya data (backup)');
+  toast('Nakala ya data imepakuliwa.');
+}
+
+/* ================= INIT ================= */
+window.addEventListener('DOMContentLoaded', async ()=>{ updateNetStatus(); await initFirebase(); });
+document.addEventListener('click', (e)=>{
+  const panel = document.getElementById('notifPanel');
+  if(panel && panel.classList.contains('active') && !panel.contains(e.target) && !e.target.closest('.icon-btn')){ panel.classList.remove('active'); }
+});
+</script>
+</body>
+</html>
